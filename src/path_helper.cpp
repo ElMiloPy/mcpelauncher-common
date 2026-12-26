@@ -1,13 +1,17 @@
 #include <mcpelauncher/path_helper.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <pwd.h>
+#endif
 #include <stdexcept>
 #include <cstring>
 #include <climits>
 #ifdef __APPLE__
 #include <sys/param.h>
 #include <mach-o/dyld.h>
+#elif defined(_WIN32)
+#include <windows.h>
 #endif
 
 std::string const PathHelper::appDirName = "mcpelauncher";
@@ -62,6 +66,15 @@ std::string PathHelper::findAppDir() {
     if (!realpath(tbuf, buf))
         return std::string();
     size = strlen(buf);
+#elif defined(_WIN32)
+    char buf[MAX_PATH];
+    DWORD size = GetModuleFileNameA(nullptr, buf, sizeof(buf));
+    if (size == 0 || size >= sizeof(buf))
+        return std::string();
+    char* sep = strrchr(buf, '\\');
+    if (sep != nullptr)
+        *sep = '\0';
+    return std::string(buf);
 #else
     char buf[PATH_MAX];
     ssize_t size = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
@@ -76,6 +89,12 @@ std::string PathHelper::findAppDir() {
 }
 
 std::string PathHelper::findUserHome() {
+#ifdef _WIN32
+    char* env = getenv("USERPROFILE");
+    if (env != nullptr)
+        return env;
+    return ".";
+#else
     char* env = getenv("HOME");
     if (env != nullptr)
         return env;
@@ -92,6 +111,7 @@ std::string PathHelper::findUserHome() {
     std::string ret(result->pw_dir);
     delete[] buf;
     return ret;
+#endif
 }
 
 std::string PathHelper::getWorkingDir() {
